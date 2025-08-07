@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TODO LIST</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Arial, sans-serif;
+            background: #f5f6fa;
+            margin: 0;
+            padding: 0;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            min-height: 100vh;
+        }
+        .container {
+            background: #fff;
+            margin-top: 40px;
+            padding: 32px 24px;
+            border-radius: 16px;
+            box-shadow: 0 4px 24px rgba(0,0,0,0.08);
+            width: 100%;
+            max-width: 420px;
+        }
+        h1 {
+            text-align: center;
+            color: #2d3436;
+            margin-bottom: 24px;
+        }
+        form {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            margin-bottom: 20px;
+        }
+        input, select {
+            padding: 10px;
+            border: 1px solid #dfe6e9;
+            border-radius: 6px;
+            font-size: 1rem;
+        }
+        input[type="text"] {
+            flex: 2;
+        }
+        input[type="date"], select {
+            flex: 1;
+        }
+        button {
+            background: #0984e3;
+            color: #fff;
+            border: none;
+            border-radius: 6px;
+            padding: 10px 18px;
+            font-size: 1rem;
+            cursor: pointer;
+            transition: background 0.2s;
+        }
+        button:hover {
+            background: #74b9ff;
+        }
+        .filters {
+            display: flex;
+            justify-content: center;
+            gap: 12px;
+            margin-bottom: 18px;
+        }
+        .filters button {
+            background: #dfe6e9;
+            color: #636e72;
+            padding: 6px 14px;
+            font-size: 0.95rem;
+        }
+        .filters button.active {
+            background: #0984e3;
+            color: #fff;
+        }
+        ul {
+            list-style: none;
+            padding: 0;
+            margin: 0;
+        }
+        .todo {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            background: #f1f2f6;
+            margin-bottom: 10px;
+            padding: 12px 10px;
+            border-radius: 8px;
+            transition: background 0.2s;
+        }
+        .todo.completed {
+            background: #dfe6e9;
+            text-decoration: line-through;
+            color: #636e72;
+        }
+        .todo-info {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+        .todo-title {
+            font-weight: 500;
+            font-size: 1.05rem;
+        }
+        .todo-meta {
+            font-size: 0.85rem;
+            color: #636e72;
+            margin-top: 2px;
+        }
+        .priority {
+            font-weight: bold;
+            padding: 2px 8px;
+            border-radius: 4px;
+            margin-left: 8px;
+        }
+        .priority.low { background: #dff9fb; color: #00b894; }
+        .priority.medium { background: #ffeaa7; color: #fdcb6e; }
+        .priority.high { background: #fab1a0; color: #d63031; }
+        .actions {
+            display: flex;
+            gap: 8px;
+        }
+        .actions button {
+            background: none;
+            color: #636e72;
+            border: none;
+            font-size: 1.1rem;
+            cursor: pointer;
+            padding: 0 4px;
+        }
+        .actions button:hover {
+            color: #d63031;
+        }
+        @media (max-width: 600px) {
+            .container {
+                padding: 16px 6px;
+                max-width: 98vw;
+            }
+            form {
+                flex-direction: column;
+            }
+            input, select, button {
+                width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>Todo List</h1>
+        <form id="todo-form">
+            <input type="text" id="todo-input" placeholder="Add a new todo..." required />
+            <input type="date" id="todo-date" />
+            <select id="todo-priority">
+                <option value="low">Low</option>
+                <option value="medium">Medium</option>
+                <option value="high">High</option>
+            </select>
+            <button type="submit">Add</button>
+        </form>
+        <div class="filters">
+            <button type="button" data-filter="all" class="active">All</button>
+            <button type="button" data-filter="active">Active</button>
+            <button type="button" data-filter="completed">Completed</button>
+        </div>
+        <ul id="todo-list"></ul>
+    </div>
+    <script>
+        // Local Storage Key
+        const STORAGE_KEY = 'todos-v1';
+
+        // State
+        let todos = [];
+        let filter = 'all';
+
+        // Elements
+        const todoForm = document.getElementById('todo-form');
+        const todoInput = document.getElementById('todo-input');
+        const todoDate = document.getElementById('todo-date');
+        const todoPriority = document.getElementById('todo-priority');
+        const todoList = document.getElementById('todo-list');
+        const filterButtons = document.querySelectorAll('.filters button');
+
+        // Load todos from localStorage
+        function loadTodos() {
+            const data = localStorage.getItem(STORAGE_KEY);
+            todos = data ? JSON.parse(data) : [];
+        }
+
+        // Save todos to localStorage
+        function saveTodos() {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(todos));
+        }
+
+        // Add new todo
+        todoForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            const title = todoInput.value.trim();
+            if (!title) return;
+            const dueDate = todoDate.value;
+            const priority = todoPriority.value;
+            todos.push({
+                id: Date.now(),
+                title,
+                dueDate,
+                priority,
+                completed: false
+            });
+            saveTodos();
+            renderTodos();
+            todoForm.reset();
+        });
+
+        // Render todos
+        function renderTodos() {
+            todoList.innerHTML = '';
+            let filtered = todos;
+            if (filter === 'active') filtered = todos.filter(t => !t.completed);
+            if (filter === 'completed') filtered = todos.filter(t => t.completed);
+            filtered.forEach(todo => {
+                const li = document.createElement('li');
+                li.className = 'todo' + (todo.completed ? ' completed' : '');
+                // Info
+                const info = document.createElement('div');
+                info.className = 'todo-info';
+                const title = document.createElement('span');
+                title.className = 'todo-title';
+                title.textContent = todo.title;
+                info.appendChild(title);
+                // Meta
+                const meta = document.createElement('span');
+                meta.className = 'todo-meta';
+                if (todo.dueDate) meta.textContent = 'Due: ' + todo.dueDate;
+                if (todo.priority) {
+                    const prio = document.createElement('span');
+                    prio.className = 'priority ' + todo.priority;
+                    prio.textContent = todo.priority.charAt(0).toUpperCase() + todo.priority.slice(1);
+                    meta.appendChild(prio);
+                }
+                info.appendChild(meta);
+                li.appendChild(info);
+                // Actions
+                const actions = document.createElement('div');
+                actions.className = 'actions';
+                // Complete
+                const completeBtn = document.createElement('button');
+                completeBtn.innerHTML = todo.completed ? '✅' : '☑️';
+                completeBtn.title = todo.completed ? 'Mark as active' : 'Mark as completed';
+                completeBtn.onclick = () => {
+                    todo.completed = !todo.completed;
+                    saveTodos();
+                    renderTodos();
+                };
+                actions.appendChild(completeBtn);
+                // Delete
+                const deleteBtn = document.createElement('button');
+                deleteBtn.innerHTML = '🗑️';
+                deleteBtn.title = 'Delete';
+                deleteBtn.onclick = () => {
+                    todos = todos.filter(t => t.id !== todo.id);
+                    saveTodos();
+                    renderTodos();
+                };
+                actions.appendChild(deleteBtn);
+                li.appendChild(actions);
+                todoList.appendChild(li);
+            });
+        }
+
+        // Filter buttons
+        filterButtons.forEach(btn => {
+            btn.addEventListener('click', () => {
+                filterButtons.forEach(b => b.classList.remove('active'));
+                btn.classList.add('active');
+                filter = btn.dataset.filter;
+                renderTodos();
+            });
+        });
+
+        // Initial load
+        loadTodos();
+        renderTodos();
+    </script>
+</body>
+</html>
